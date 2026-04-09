@@ -3,14 +3,14 @@
 
 export const API_CONFIG = {
   // Set to true to use mock data, false to use real API
-  USE_MOCK_API: true,
+  USE_MOCK_API: false,
+  // Mock API delay to simulate network latency
+  MOCK_DELAY: 400,
   
   // Real API configuration
-  API_BASE: 'http://localhost:8000',
+  API_BASE: 'http://localhost:4000',
   
   // Request timeout in milliseconds
-  TIMEOUT: 10000,
+  TIMEOUT: 60*1000,
   
-  // Mock API delay to simulate network latency
-  MOCK_DELAY: 400
 }

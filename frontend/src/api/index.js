@@ -44,11 +44,10 @@ export const apiService = {
   },
 
   /**
-   * Get tags with optional filtering and sorting
-   * @param {Object} options - Filtering and sorting options
-   * @param {string} options.repo - Filter by repository
-   * @param {string} options.tag_name - Filter by tag name
-   * @param {string} options.sort_by - Sort by 'name' or 'date'
+   * Get tags with optional filtering and search
+   * @param {Object} options - Filtering and search options
+   * @param {string} options.full_repo_name - Filter by repository name (optional)
+   * @param {string} options.search - Search in tag name and digest (optional)
    */
   getTags: async (options = {}) => {
     try {
@@ -67,14 +66,14 @@ export const apiService = {
    * Get tags for a specific repository
    */
   getTagsByRepo: async (repo) => {
-    return apiService.getTags({ repo })
+    return apiService.getTags({ repo: repo })
   },
 
   /**
-   * Search tags by name
+   * Search tags by name and digest
    */
   searchTags: async (searchTerm) => {
-    return apiService.getTags({ tag_name: searchTerm })
+    return apiService.getTags({ search: searchTerm })
   },
 
   /**

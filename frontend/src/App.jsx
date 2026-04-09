@@ -13,7 +13,6 @@ function App() {
   const [selectedRepo, setSelectedRepo] = useState('')
   const [searchTag, setSearchTag] = useState('')
   const [debouncedSearchTag, setDebouncedSearchTag] = useState('')
-  const [sortBy, setSortBy] = useState('date')
 
   // Admin panel states
   const [syncMode, setSyncMode] = useState('latest')
@@ -41,23 +40,15 @@ function App() {
     return () => clearTimeout(timer)
   }, [searchTag])
 
-  // Reset to page 1 when filters change
-  useEffect(() => {
-    setCurrentPage(1)
-  }, [selectedRepo, debouncedSearchTag, sortBy])
-
   const fetchInitialData = async () => {
     try {
       setLoading(true)
       setError(null)
 
-      const [reposData, tagsData] = await Promise.all([
-        apiService.getRepos(),
-        apiService.getTags()
-      ])
-
+      const reposData = await apiService.getRepos()
       setRepos(reposData)
-      setAllTags(tagsData)
+      setAllTags([])
+      setCurrentPage(1)
     } catch (err) {
       const errorMessage = err.response?.data?.detail || err.message || 'Failed to fetch data'
       setError(errorMessage)
@@ -67,35 +58,46 @@ function App() {
     }
   }
 
-  // Filter and sort tags based on selected filters
+  // Fetch tags when filters change
+  useEffect(() => {
+    const fetchFilteredTags = async () => {
+      try {
+        setLoading(true)
+        setError(null)
+
+        const options = {}
+        if (selectedRepo) {
+          options.repo = selectedRepo
+        }
+        if (debouncedSearchTag) {
+          options.search = debouncedSearchTag
+        }
+
+        const tagsData = await apiService.getTags(options)
+        setAllTags(tagsData)
+        setCurrentPage(1)
+      } catch (err) {
+        const errorMessage = err.response?.data?.detail || err.message || 'Failed to fetch tags'
+        setError(errorMessage)
+        console.error('API Error:', err)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    // Only fetch if there's a filter applied
+    if (selectedRepo || debouncedSearchTag) {
+      fetchFilteredTags()
+    } else {
+      setAllTags([])
+      setCurrentPage(1)
+    }
+  }, [selectedRepo, debouncedSearchTag])
+
+  // Tags are already filtered by API, no client-side filtering needed
   const filteredTags = useCallback(() => {
-    let filtered = [...allTags]
-
-    // Filter by repo
-    if (selectedRepo) {
-      filtered = filtered.filter(tag => tag.repo === selectedRepo)
-    }
-
-    // Filter by tag name search
-    if (debouncedSearchTag) {
-      filtered = filtered.filter(tag =>
-        tag.name?.toLowerCase().includes(debouncedSearchTag.toLowerCase())
-      )
-    }
-
-    // Sort
-    if (sortBy === 'date') {
-      filtered.sort((a, b) => {
-        const dateA = new Date(a.last_updated || '2020-01-01').getTime()
-        const dateB = new Date(b.last_updated || '2020-01-01').getTime()
-        return dateB - dateA
-      })
-    } else if (sortBy === 'name') {
-      filtered.sort((a, b) => (a.name || '').localeCompare(b.name || ''))
-    }
-
-    return filtered
-  }, [allTags, selectedRepo, debouncedSearchTag, sortBy])
+    return [...allTags]
+  }, [allTags])
 
   // Pagination helpers
   const getPaginatedTags = useCallback(() => {
@@ -166,7 +168,7 @@ function App() {
   const formatDate = (dateString) => {
     if (!dateString) return '-'
     try {
-      return new Date(dateString).toLocaleDateString()
+      return new Date(dateString).toLocaleString()
     } catch {
       return '-'
     }
@@ -376,7 +378,7 @@ function App() {
               onChange={(e) => setSelectedRepo(e.target.value)}
               className="filter-select"
             >
-              <option value="">All Repositories ({repos.length})</option>
+              <option value="">-- Select Repository --</option>
               {repos.map(repo => (
                 <option key={repo} value={repo}>
                   {repo}
@@ -397,18 +399,7 @@ function App() {
             />
           </div>
 
-          <div className="filter-group">
-            <label htmlFor="sort-select">Sort By</label>
-            <select
-              id="sort-select"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="filter-select"
-            >
-              <option value="date">Date (Newest First)</option>
-              <option value="name">Name (A-Z)</option>
-            </select>
-          </div>
+
 
           <div className="filter-stats">
             {/* <p>Results: <strong>{filteredTags().length}</strong> tags</p> */}

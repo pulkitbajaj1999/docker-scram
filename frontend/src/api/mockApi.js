@@ -1992,39 +1992,35 @@ export const mockApiService = {
 
   /**
    * Mock GET /tags endpoint
-   * Returns tags with optional filtering and sorting
+   * Returns tags with optional filtering and search
    * @param {Object} params - Query parameters
-   * @param {string} params.repo - Filter by repository
-   * @param {string} params.tag_name - Filter by tag name
-   * @param {string} params.sort_by - Sort by 'name' or 'date'
+   * @param {string} params.full_repo_name - Filter by repository
+   * @param {string} params.search - Search in tag name and digest
    */
   getTags: async (params = {}) => {
     await mockApiService.delay()
     let filtered = [...DUMMY_TAGS]
 
-    // Filter by repo
-    if (params.repo) {
-      filtered = filtered.filter(tag => tag.repo === params.repo)
+    // Filter by repository
+    if (params.full_repo_name) {
+      filtered = filtered.filter(tag => tag.repo === params.full_repo_name)
     }
 
-    // Filter by tag name
-    if (params.tag_name) {
+    // Search in tag name and digest
+    if (params.search) {
+      const searchLower = params.search.toLowerCase()
       filtered = filtered.filter(tag =>
-        tag.name?.toLowerCase().includes(params.tag_name.toLowerCase())
+        (tag.name?.toLowerCase().includes(searchLower)) ||
+        (tag.digest?.toLowerCase().includes(searchLower))
       )
     }
 
-    // Sort
-    if (params.sort_by === 'name') {
-      filtered.sort((a, b) => (a.name || '').localeCompare(b.name || ''))
-    } else {
-      // Default: sort by date (newest first)
-      filtered.sort((a, b) => {
-        const dateA = new Date(a.last_updated || '2020-01-01').getTime()
-        const dateB = new Date(b.last_updated || '2020-01-01').getTime()
-        return dateB - dateA
-      })
-    }
+    // Default: sort by date (newest first)
+    filtered.sort((a, b) => {
+      const dateA = new Date(a.last_updated || '2020-01-01').getTime()
+      const dateB = new Date(b.last_updated || '2020-01-01').getTime()
+      return dateB - dateA
+    })
 
     return filtered
   }
