@@ -268,7 +268,7 @@ class SyncRequest(BaseModel):
     max_records: int | None = None
     sync_all: bool = False
 
-@app.post("/sync-repo")
+@app.post("/sync")
 async def sync_all_docker_pages(
     payload: SyncRequest,
     db: AsyncSession = Depends(get_db)
@@ -384,3 +384,77 @@ async def sync_all_docker_pages(
         "pages_processed": page,
         "total_records": total_synced
     }
+
+
+# --- Response Models for API ---
+class DockerTagResponse(BaseModel):
+    id: int
+    name: Optional[str]
+    digest: Optional[str]
+    repo: Optional[str]
+    last_updated: Optional[datetime]
+    tag_last_pushed: Optional[datetime]
+    
+    model_config = ConfigDict(from_attributes=True)
+
+
+# --- GET TAGS ENDPOINT ---
+@app.get("/tags")
+async def get_tags(
+    repo: Optional[str] = None,
+    tag_name: Optional[str] = None,
+    sort_by: Optional[str] = None,
+    db: AsyncSession = Depends(get_db)
+):
+    """
+    Get all tags with optional filtering and sorting.
+    
+    Query parameters:
+    - repo: Filter by repository name
+    - tag_name: Filter by tag name (substring match)
+    - sort_by: Sort order - "date" (newest first) or "name" (A-Z)
+    """
+    query = select(DockerTag)
+    
+    # Apply filters
+    if repo:
+        query = query.where(DockerTag.repo == repo)
+    
+    if tag_name:
+        query = query.where(DockerTag.name.ilike(f"%{tag_name}%"))
+    
+    # Apply sorting
+    if sort_by == "name":
+        query = query.order_by(DockerTag.name.asc())
+    else:
+        # Default: sort by date (newest first)
+        query = query.order_by(DockerTag.last_updated.desc().nullslast())
+    
+    result = await db.execute(query)
+    tags = result.scalars().all()
+    
+    return [
+        DockerTagResponse.model_validate(tag) for tag in tags
+    ]
+
+
+# --- GET REPOS ENDPOINT ---
+@app.get("/repos")
+async def get_repos(db: AsyncSession = Depends(get_db)):
+    """Get list of all unique repositories."""
+    query = select(DockerTag.repo.distinct()).where(DockerTag.repo.isnot(None))
+    result = await db.execute(query)
+    repos = result.scalars().all()
+    return sorted([repo for repo in repos if repo])
+
+
+# --- CORS HEADERS ---
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
