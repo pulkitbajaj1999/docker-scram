@@ -402,33 +402,31 @@ class DockerTagResponse(BaseModel):
 @app.get("/tags")
 async def get_tags(
     repo: Optional[str] = None,
-    tag_name: Optional[str] = None,
-    sort_by: Optional[str] = None,
+    search: Optional[str] = None,
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Get all tags with optional filtering and sorting.
+    Get all tags with optional filtering by repository and search.
     
     Query parameters:
-    - repo: Filter by repository name
-    - tag_name: Filter by tag name (substring match)
-    - sort_by: Sort order - "date" (newest first) or "name" (A-Z)
+    - repo: Optional. Filter by repository name (exact match)
+    - search: Optional. Search in tag name and digest (substring match)
     """
     query = select(DockerTag)
     
-    # Apply filters
+    # Apply repository filter if provided
     if repo:
         query = query.where(DockerTag.repo == repo)
     
-    if tag_name:
-        query = query.where(DockerTag.name.ilike(f"%{tag_name}%"))
+    # Apply search filter if provided - matches both tag name and digest
+    if search:
+        query = query.where(
+            (DockerTag.name.ilike(f"%{search}%")) | 
+            (DockerTag.digest.ilike(f"%{search}%"))
+        )
     
-    # Apply sorting
-    if sort_by == "name":
-        query = query.order_by(DockerTag.name.asc())
-    else:
-        # Default: sort by date (newest first)
-        query = query.order_by(DockerTag.last_updated.desc().nullslast())
+    # Default: sort by date (newest first)
+    query = query.order_by(DockerTag.last_updated.desc().nullslast())
     
     result = await db.execute(query)
     tags = result.scalars().all()
@@ -441,7 +439,11 @@ async def get_tags(
 # --- GET REPOS ENDPOINT ---
 @app.get("/repos")
 async def get_repos(db: AsyncSession = Depends(get_db)):
-    """Get list of all unique repositories."""
+    """
+    Get list of all unique repositories.
+    
+    Returns: Sorted list of all unique repository names
+    """
     query = select(DockerTag.repo.distinct()).where(DockerTag.repo.isnot(None))
     result = await db.execute(query)
     repos = result.scalars().all()
